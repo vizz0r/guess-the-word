@@ -15,7 +15,7 @@
 <style>
 @font-face{font-family:Andika;font-weight:400;font-display:swap;src:url(font/andika-400.woff2) format("woff2")}
 @font-face{font-family:Andika;font-weight:700;font-display:swap;src:url(font/andika-700.woff2) format("woff2")}
-:root{--ink:#1c1917;--ground:#ffc629;--hill:#f5a80b;--panel:#fff0bf;--btn:#ffd43b}
+:root{--ink:#1c1917;--ground:#ffc629;--hill:#f5a80b;--panel:#fff0bf;--btn:#ffd43b;--word:#b35300}
 *{box-sizing:border-box;min-width:0}
 html,body{height:100%;margin:0}
 body{color-scheme:light;background:var(--ground);color:var(--ink);font:700 20px/1.35 Andika,"Trebuchet MS",sans-serif;overflow:hidden;transition:background-color .35s;-webkit-tap-highlight-color:transparent;touch-action:manipulation}
@@ -68,7 +68,7 @@ img{display:block;-webkit-user-drag:none;user-select:none}
 
 <style>
 #play .card{flex:1;min-height:0;width:100%;max-width:760px;margin:14px auto;background:#fff;border-radius:36px;padding:clamp(16px,3.4vmin,34px);display:flex;flex-direction:column;gap:clamp(12px,2.6vmin,26px)}
-#play h1{font-size:clamp(30px,6.6vmin,56px);line-height:1.1;letter-spacing:-.01em}
+#play h1{text-align:center;font-size:clamp(30px,6.6vmin,56px);line-height:1.1;letter-spacing:-.01em}
 .panel{flex:1;min-height:0;background:var(--panel);border-radius:28px;padding:clamp(16px,3.4vmin,32px);display:flex;flex-direction:column;align-items:center;gap:clamp(12px,2.6vmin,24px);transition:background-color .35s}
 .art{flex:1;min-height:0;width:100%;position:relative;display:grid;place-items:center}
 .art img{position:absolute;inset:0;margin:auto;width:min(100%,340px);height:100%;object-fit:contain}
@@ -83,6 +83,8 @@ img{display:block;-webkit-user-drag:none;user-select:none}
 /* Dots under each word show it can be tapped; only where the device can speak. */
 .talks .line .w{text-decoration:underline dotted rgba(28,25,23,.45);text-decoration-thickness:3px;text-underline-offset:.26em}
 .tip{display:flex;align-items:center;justify-content:center;gap:8px;font-weight:400;font-size:clamp(18px,3.2vmin,24px);margin-top:8px}
+.hot{color:var(--word)}
+.read{margin-bottom:clamp(10px,2.4vmin,22px)}
 .tip svg{width:1.3em;height:1.3em;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;flex:none}
 .go{width:100%;max-width:560px;min-height:72px;border-radius:36px;background:var(--btn);font-size:clamp(26px,5vmin,36px);transition:transform .12s,background-color .35s;flex:none}
 .bit{position:absolute;left:50%;top:50%;width:18px;height:18px;border-radius:5px;opacity:0;animation:fly .8s ease-out}
@@ -152,7 +154,7 @@ const $=id=>document.getElementById(id);
 const ALL=RIDDLES.map(([kind,word,art,clue,text,is])=>({kind,word,art,clue,text,is}));
 const byWord=Object.fromEntries(ALL.map(r=>[r.word,r]));
 const pic=a=>window.PICS&&PICS[a]||`img/${a}.webp`;
-const TINTS=[['#ffc629','#f5a80b','#fff0bf','#ffd43b'],['#5cc0f5','#35a3de','#d9f0fd','#7dcdf8'],['#ff8a70','#f06a4f','#ffe1d8','#ffa08a'],['#5fcf9a','#3fb47e','#daf5e7','#83dcb1'],['#b49af2','#977ae0','#ebe3fd','#c6b1f7']];
+const TINTS=[['#ffc629','#f5a80b','#fff0bf','#ffd43b','#b35300'],['#5cc0f5','#35a3de','#d9f0fd','#7dcdf8','#0a6cab'],['#ff8a70','#f06a4f','#ffe1d8','#ffa08a','#c8361a'],['#5fcf9a','#3fb47e','#daf5e7','#83dcb1','#0e7747'],['#b49af2','#977ae0','#ebe3fd','#c6b1f7','#6a3bd1']];
 const KEY='guess-it-v1';
 let s={view:'home',kind:'all',deck:[],i:0,open:false,found:[],from:'home',taps:0};
 
@@ -188,13 +190,17 @@ function say(el){
   el.classList.add('on');u.onend=u.onerror=()=>el.classList.remove('on');
   speechSynthesis.speak(u);
 }
-function words(box,text){
+/* Words listed in hot get the card's strong colour; their full stop or ! stays black. */
+function words(box,text,hot=[]){
   /* Lines break between sentences first, and never straight after "I". */
   box.replaceChildren(...text.match(/[^.!?]+[.!?]+/g).flatMap((t,n)=>{
     const part=document.createElement('span');part.className='part';
     let into=part;
     t.trim().split(' ').forEach((w,i)=>{
-      const b=document.createElement('button');b.className='w';b.textContent=w;b.onclick=()=>say(b);
+      const b=document.createElement('button');b.className='w';
+      const bare=w.replace(/[.,!?]+$/,'');
+      if(hot.includes(bare)){const c=document.createElement('span');c.className='hot';c.textContent=bare;b.append(c,w.slice(bare.length))}else b.textContent=w;
+      b.onclick=()=>say(b);
       if(i)into.append(' ');
       if(w==='I'){into=document.createElement('span');into.className='tie';part.append(into);into.append(b)}
       else{into.append(b);into=part}
@@ -207,8 +213,8 @@ function chip(el){
   el.lastChild.textContent=s.found.length;
 }
 function tint(t){
-  const [g,h,p,b]=TINTS[t%TINTS.length],r=document.documentElement.style;
-  r.setProperty('--ground',g);r.setProperty('--hill',h);r.setProperty('--panel',p);r.setProperty('--btn',b);
+  const [g,h,p,b,w]=TINTS[t%TINTS.length],r=document.documentElement.style;
+  r.setProperty('--ground',g);r.setProperty('--hill',h);r.setProperty('--panel',p);r.setProperty('--btn',b);r.setProperty('--word',w);
 }
 
 function show(view){
@@ -224,7 +230,7 @@ function riddle(){
   tint(ALL.indexOf(r)%5);
   chip($('count'));
   $('card').classList.toggle('open',s.open);
-  words($('ask'),s.open?r.is:r.kind==='a'?'Guess the animal!':'Guess the thing!');
+  words($('ask'),s.open?r.is:r.kind==='a'?'Guess the animal!':'Guess the thing!',s.open?r.word.split(' '):['animal','thing']);
   words($('line'),r.text);
   const im=new Image();im.src=pic(s.open?r.art:r.clue);im.alt=s.open?r.word:'Picture clue';
   $('art').replaceChildren(im);
@@ -232,6 +238,25 @@ function riddle(){
   setText('go',!s.open?'Show me!':s.from==='book'?'Go back':'Next');
   const n=byWord[s.deck[s.i+1]];
   for(const a of[r.art,n&&n.clue])if(a)new Image().src=pic(a);
+}
+/* Flip sound, made on the device: a quick pop, then three rising notes. */
+let ac=null;
+function chime(c,t){
+  const note=(type,f0,f1,at,len,vol)=>{
+    const o=c.createOscillator(),g=c.createGain(),a=t+at;
+    o.type=type;o.frequency.setValueAtTime(f0,a);o.frequency.exponentialRampToValueAtTime(f1,a+Math.min(len,.09));
+    g.gain.setValueAtTime(.0001,a);g.gain.exponentialRampToValueAtTime(vol,a+.012);g.gain.exponentialRampToValueAtTime(.0001,a+len);
+    o.connect(g);g.connect(c.destination);o.start(a);o.stop(a+len+.02);
+  };
+  note('sine',240,720,0,.12,.4);
+  [523.25,659.25,783.99].forEach((f,i)=>note('triangle',f,f,.1+i*.09,i===2?.5:.25,.28));
+}
+function flipSound(){
+  try{
+    ac=ac||new (window.AudioContext||window.webkitAudioContext)();
+    if(ac.state==='running')chime(ac,ac.currentTime+.01);
+    else ac.resume().then(()=>chime(ac,ac.currentTime+.01)).catch(()=>{});
+  }catch(e){}
 }
 function burst(){
   const box=$('art');
@@ -265,7 +290,7 @@ $('go').onclick=()=>{
   if(!s.open){
     const w=s.deck[s.i];s.open=true;
     if(!s.found.includes(w)){s.found.push(w);save()}
-    riddle();burst();
+    riddle();burst();flipSound();
   }else if(s.from==='book')show('book');
   else if(++s.i>=s.deck.length)show('book');
   else{s.open=false;riddle()}
