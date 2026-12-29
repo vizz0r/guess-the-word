@@ -49,7 +49,6 @@ img{display:block;-webkit-user-drag:none;user-select:none}
 .pick span{display:flex;justify-content:center}
 .pick img{width:clamp(52px,14vmin,104px);height:auto}
 .pick img+img{margin-left:-24%}
-.tip{text-align:center;font-weight:400;font-size:18px;margin-top:10px;flex:none}
 @media (max-height:560px){
   #home h1{margin-top:-44px;font-size:64px}
   .pick button{grid-template-columns:auto auto;align-items:center;justify-content:center;gap:10px;padding:8px}
@@ -65,7 +64,6 @@ img{display:block;-webkit-user-drag:none;user-select:none}
   <h1>Guess it!</h1>
   <div class="scene" id="scene" aria-hidden="true"></div>
   <div class="pick" id="pick"></div>
-  <p class="tip" id="tip" hidden>Tap a word to hear it.</p>
 </main>
 
 <style>
@@ -82,6 +80,10 @@ img{display:block;-webkit-user-drag:none;user-select:none}
 .w{border-radius:10px;line-height:inherit;padding:0 .06em}
 .part{display:inline-block;text-wrap:balance}.tie{white-space:nowrap}
 .w.on{background:#fff}
+/* Dots under each word show it can be tapped; only where the device can speak. */
+.talks .line .w{text-decoration:underline dotted rgba(28,25,23,.45);text-decoration-thickness:3px;text-underline-offset:.26em}
+.tip{display:flex;align-items:center;justify-content:center;gap:8px;font-weight:400;font-size:clamp(18px,3.2vmin,24px);margin-top:8px}
+.tip svg{width:1.3em;height:1.3em;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;flex:none}
 .go{width:100%;max-width:560px;min-height:72px;border-radius:36px;background:var(--btn);font-size:clamp(26px,5vmin,36px);transition:transform .12s,background-color .35s;flex:none}
 .bit{position:absolute;left:50%;top:50%;width:18px;height:18px;border-radius:5px;opacity:0;animation:fly .8s ease-out}
 @keyframes fly{from{opacity:1;transform:translate(-50%,-50%) scale(.4)}70%{opacity:1}to{opacity:0;transform:translate(calc(-50% + var(--x)),calc(-50% + var(--y))) rotate(200deg)}}
@@ -89,7 +91,8 @@ img{display:block;-webkit-user-drag:none;user-select:none}
   #play .card{max-width:1080px;margin:10px auto 0;gap:12px}
   .panel{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,3fr);grid-template-rows:1fr auto;column-gap:28px}
   .art{grid-row:1/3;height:100%}
-  .line{align-self:center;font-size:clamp(28px,7.4vmin,48px)}
+  .read{align-self:center}
+  .line{font-size:clamp(28px,7.4vmin,48px)}
   .go{justify-self:center;min-height:64px}
 }
 @media (max-height:480px){#play .top{position:absolute;right:24px;top:18px;z-index:1}#play .card{margin:0;gap:8px;padding:12px 16px 16px}#play .chip{min-height:48px;box-shadow:inset 0 0 0 2px var(--panel)}#play h1{line-height:52px}.go{min-height:54px}}
@@ -104,7 +107,10 @@ img{display:block;-webkit-user-drag:none;user-select:none}
     <h1 id="ask" aria-live="polite"></h1>
     <div class="panel">
       <div class="art" id="art"></div>
-      <p class="line" id="line"></p>
+      <div class="read">
+        <p class="line" id="line"></p>
+        <p class="tip" id="tip" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5zM15.5 9a4 4 0 0 1 0 6M18 6.5a8 8 0 0 1 0 11"/></svg>Tap a word to hear it.</p>
+      </div>
       <button class="go" id="go"></button>
     </div>
   </div>
@@ -148,9 +154,9 @@ const byWord=Object.fromEntries(ALL.map(r=>[r.word,r]));
 const pic=a=>window.PICS&&PICS[a]||`img/${a}.webp`;
 const TINTS=[['#ffc629','#f5a80b','#fff0bf','#ffd43b'],['#5cc0f5','#35a3de','#d9f0fd','#7dcdf8'],['#ff8a70','#f06a4f','#ffe1d8','#ffa08a'],['#5fcf9a','#3fb47e','#daf5e7','#83dcb1'],['#b49af2','#977ae0','#ebe3fd','#c6b1f7']];
 const KEY='guess-it-v1';
-let s={view:'home',kind:'all',deck:[],i:0,open:false,found:[],from:'home'};
+let s={view:'home',kind:'all',deck:[],i:0,open:false,found:[],from:'home',taps:0};
 
-const save=()=>{try{localStorage.setItem(KEY,JSON.stringify({found:s.found}))}catch(e){}};
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify({found:s.found,taps:s.taps}))}catch(e){}};
 const setText=(id,t)=>{$(id).textContent=t};
 
 /* Easy riddles come first: fewer words and shorter words score lower. */
@@ -163,16 +169,19 @@ function deal(kind){
 
 /* Tap a word to hear it, where the device has an English voice. */
 let voice=null;
+/* The hint goes once he has used it three times; the dots stay. */
+function tips(){$('play').classList.toggle('talks',!!voice);$('tip').hidden=!voice||s.taps>=3}
 function findVoice(){
   if(!('speechSynthesis' in window))return;
   const v=speechSynthesis.getVoices().filter(v=>/^en/i.test(v.lang));
-  voice=v.find(x=>x.localService)||v[0]||null;
-  $('tip').hidden=!voice;
+  voice=v.find(x=>x.localService)||null; /* only voices stored on the device, so it works offline */
+  tips();
 }
 findVoice();
 if('speechSynthesis' in window&&speechSynthesis.addEventListener)speechSynthesis.addEventListener('voiceschanged',findVoice);
 function say(el){
   if(!voice)return;
+  if(s.taps<3){s.taps++;save()}
   speechSynthesis.cancel();
   const u=new SpeechSynthesisUtterance(el.textContent.replace(/[.,!?]/g,''));
   u.voice=voice;u.lang=voice.lang;u.rate=.8;
@@ -219,6 +228,7 @@ function riddle(){
   words($('line'),r.text);
   const im=new Image();im.src=pic(s.open?r.art:r.clue);im.alt=s.open?r.word:'Picture clue';
   $('art').replaceChildren(im);
+  tips();
   setText('go',!s.open?'Show me!':s.from==='book'?'Go back':'Next');
   const n=byWord[s.deck[s.i+1]];
   for(const a of[r.art,n&&n.clue])if(a)new Image().src=pic(a);
@@ -268,10 +278,10 @@ $('back').onclick=()=>{
 $('openbook').onclick=$('count').onclick=()=>show('book');
 $('shut').onclick=()=>show('home');
 $('reset').onclick=()=>ask(true);$('keep').onclick=()=>ask(false);
-$('wipe').onclick=()=>{s.found=[];save();book()};
+$('wipe').onclick=()=>{s.found=[];s.taps=0;save();book()};
 
 function start(d){
-  try{const o=JSON.parse(localStorage.getItem(KEY)||'{}');if(Array.isArray(o.found))s.found=o.found.filter(w=>byWord[w])}catch(e){}
+  try{const o=JSON.parse(localStorage.getItem(KEY)||'{}');if(Array.isArray(o.found))s.found=o.found.filter(w=>byWord[w]);s.taps=o.taps|0}catch(e){}
   if(d&&d.view)s=Object.assign(s,d);
   show(s.view);
 }
