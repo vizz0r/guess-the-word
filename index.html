@@ -195,7 +195,7 @@ img{display:block;-webkit-user-drag:none;user-select:none}
   </div>
   <section><h2 class="is-a">Animals</h2><div class="grid" id="ga"></div></section>
   <section><h2 class="is-t">Things</h2><div class="grid" id="gt"></div></section>
-  <p class="ver">Version 13</p>
+  <p class="ver">Version 14</p>
   <div class="foot" id="foot">
     <span id="sure" hidden>Clear all the stickers?</span>
     <button id="reset">Start again</button><button id="keep" hidden>Keep them</button><button id="wipe" hidden>Clear them</button>
@@ -203,7 +203,6 @@ img{display:block;-webkit-user-drag:none;user-select:none}
 </main>
 
 <script src="riddles.js"></script>
-<script src="voice.js"></script>
 <script>
 {
 const $=id=>document.getElementById(id);
@@ -233,51 +232,30 @@ function deal(kind){
 /* Start the riddle at s.i, closed, in its next wording */
 function begin(){s.open=false;s.clues=0;s.way=s.turn[s.deck[s.i]]||0}
 
-/* Tap a word to hear it. voice.mp3 holds every word, recorded once in British English the way the
-   riddles use it ("live" as in "I live in a hive"); VOICE says where each one starts and how long it is.
-   Words added later that have no recording use the device's own voice, if it has one. */
-const heard=typeof VOICE==='object'?VOICE:{};
-let voice=null,clips=null,saying=null;
-function tips(){const on=!!voice||Object.keys(heard).length>0;$('play').classList.toggle('talks',on);$('tip').hidden=!on}
+/* Tap a word to hear it, in the device's own English voice (British if it has one).
+   A voice given one word alone can't tell which way to say it, so these are spelled the way they sound:
+   "live" as in "I live in a hive", "read" as in "You can read me", "bow" as in "I have a bow on top". */
+const SOUNDS={the:'thuh',a:'uh',live:'liv',lives:"Liv's",read:'reed',bow:'beau',use:'ewes',twoo:'too',owooo:'ah woo',baa:'bah',i:'I'};
+let voice=null,saying=null;
+/* The hint and the dots show whenever the device can speak. */
+function tips(){$('play').classList.toggle('talks',!!voice);$('tip').hidden=!voice}
 function findVoice(){
-  if('speechSynthesis' in window){
-    const v=speechSynthesis.getVoices().filter(v=>/^en/i.test(v.lang)&&v.localService);
-    voice=v.find(x=>/GB/i.test(x.lang))||v[0]||null;
-  }
+  if(!('speechSynthesis' in window))return;
+  const v=speechSynthesis.getVoices().filter(v=>/^en/i.test(v.lang)&&v.localService); /* stored on the device, so it works offline */
+  voice=v.find(x=>/GB/i.test(x.lang))||v[0]||null;
   tips();
 }
 findVoice();
 if('speechSynthesis' in window&&speechSynthesis.addEventListener)speechSynthesis.addEventListener('voiceschanged',findVoice);
-function loadClips(){
-  if(!clips)clips=fetch('voice.mp3').then(r=>{if(!r.ok)throw 0;return r.arrayBuffer()}).catch(()=>{clips=null;return null});
-  return clips;
-}
-function hush(){
-  if(saying){const x=saying;saying=null;x.stop()}
-  if('speechSynthesis' in window)speechSynthesis.cancel();
-}
-async function say(el){
-  const word=el.textContent.replace(/[.,!?]/g,'').toLowerCase(),at=heard[word];
-  hush();
-  const me=saying={stop(){el.classList.remove('on')}};
-  const done=()=>{if(saying!==me)return;saying=null;el.classList.remove('on');talking=false;level()};
-  el.classList.add('on');talking=true;level();
-  try{
-    if(!at||!sound())throw 0;
-    const wake=ac.state==='running'?0:ac.resume(),all=await loadClips();await wake;
-    if(!all)throw 0;
-    const b=await new Promise((ok,no)=>ac.decodeAudioData(all.slice(at[0],at[0]+at[1]),ok,no));
-    if(saying!==me)return;
-    const n=ac.createBufferSource();n.buffer=b;n.connect(ac.destination);n.onended=done;
-    me.stop=()=>{el.classList.remove('on');n.onended=null;n.stop()};
-    n.start();
-  }catch(e){
-    if(saying!==me)return;
-    if(!voice)return done();
-    const u=new SpeechSynthesisUtterance(word);
-    u.voice=voice;u.lang=voice.lang;u.rate=.8;u.onend=u.onerror=done;
-    speechSynthesis.speak(u);
-  }
+function say(el){
+  if(!voice)return;
+  if(saying)saying.classList.remove('on');
+  speechSynthesis.cancel();
+  const word=el.textContent.replace(/[.,!?]/g,'').toLowerCase(),u=new SpeechSynthesisUtterance(SOUNDS[word]||word);
+  u.voice=voice;u.lang=voice.lang.replace('_','-');u.rate=.8;
+  saying=el;el.classList.add('on');talking=true;level();
+  u.onend=u.onerror=()=>{if(saying!==el)return;saying=null;el.classList.remove('on');talking=false;level()};
+  speechSynthesis.speak(u);
 }
 /* Words listed in hot get the colour for their kind; their full stop or ! stays black. */
 function words(box,text,hot=[],kind=''){
@@ -312,7 +290,7 @@ function show(view){
   s.view=view;
   for(const v of['home','play','book'])$(v).hidden=v!==view;
   if(view==='home'){tint(0);chip($('openbook'))}
-  if(view==='play'){riddle();loadClips()}
+  if(view==='play')riddle();
   if(view==='book'){book();shade();bars('#ffffff')}
   level();
 }
