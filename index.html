@@ -163,26 +163,30 @@ img{display:block;-webkit-user-drag:none;user-select:none}
 </main>
 
 <style>
-#book{--side-l:max(16px,env(safe-area-inset-left));--side-r:max(16px,env(safe-area-inset-right));background:#fff;overflow-y:auto;display:block;padding-top:0}
+#book{--side-l:max(16px,env(safe-area-inset-left));--side-r:max(16px,env(safe-area-inset-right));background:#fff;overflow-y:auto;padding-top:0;padding-bottom:0}
+#book>*{flex:none}
 /* The bar reaches the screen edges, with no gap above, and gets a shadow once the page scrolls under it. */
 #book .top{position:sticky;top:0;z-index:1;background:#fff;justify-content:flex-start;margin:0 calc(-1*var(--side-r)) 0 calc(-1*var(--side-l));padding:max(12px,env(safe-area-inset-top)) var(--side-r) 12px var(--side-l);transition:box-shadow .2s}
 #book .top.over{box-shadow:0 2px 4px rgba(28,25,23,.1),0 8px 20px rgba(28,25,23,.16)}
 #book .chip{background:#fff0bf}
 #book h1{font-size:clamp(28px,6vmin,46px);line-height:1.1;flex:1}
 #book .n{font-size:clamp(20px,4vmin,28px);white-space:nowrap}
-#book section{max-width:1100px;margin:0 auto 24px}
+#book section{width:100%;max-width:1100px;margin:0 auto 24px}
 #book h2{font-size:26px;margin:10px 0}
 .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(88px,1fr));gap:10px}
 .grid>*{aspect-ratio:1;border-radius:22px;display:grid;place-items:center;background:#fff0bf;padding:6px}
 .grid img{width:100%;height:auto}
 .grid i{font-style:normal;font-size:34px;color:#8a8178;background:#f4f1ec}
-.foot{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px;max-width:1100px;margin:0 auto;padding:20px 0 8px;border-top:2px solid #f4f1ec}
+/* Stays at the bottom of the screen, like the bar at the top; its shadow shows while there is more below. */
+.foot{position:sticky;bottom:0;z-index:1;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px 12px;background:#fff;margin:auto calc(-1*var(--side-r)) 0 calc(-1*var(--side-l));padding:12px max(var(--side-r),calc(50% - 550px)) max(14px,env(safe-area-inset-bottom)) max(var(--side-l),calc(50% - 550px));transition:box-shadow .2s}
+.foot.over{box-shadow:0 -2px 4px rgba(28,25,23,.08),0 -8px 20px rgba(28,25,23,.13)}
 .foot>*{grid-column:1/-1}
-.foot button{min-height:64px;padding:8px 12px;border-radius:32px;background:#f4f1ec;font-size:22px;line-height:1.2;transition:transform .12s,box-shadow .12s}
+.foot button{min-height:56px;padding:6px 12px;border-radius:30px;background:#f4f1ec;font-size:22px;line-height:1.2;transition:transform .12s,box-shadow .12s}
 .foot #keep,.foot #wipe{grid-column:auto}
 .foot #wipe{background:#ffa08a}
-#sure{text-align:center;font-size:24px;padding-bottom:4px}
-.ver{text-align:center;font-size:16px;font-weight:400;padding-top:4px}
+#sure{text-align:center;font-size:22px}
+.ver{text-align:center;font-size:16px;font-weight:400;padding:4px 0 20px}
+@media (max-height:480px){.foot{grid-template-columns:auto minmax(0,1fr) minmax(0,1fr);align-items:center}.foot #sure{grid-column:auto}.foot button{min-height:48px}}
 </style>
 <main class="view" id="book" hidden>
   <div class="top" id="bar">
@@ -191,14 +195,15 @@ img{display:block;-webkit-user-drag:none;user-select:none}
   </div>
   <section><h2 class="is-a">Animals</h2><div class="grid" id="ga"></div></section>
   <section><h2 class="is-t">Things</h2><div class="grid" id="gt"></div></section>
-  <div class="foot">
-    <button id="reset">Start again</button>
-    <span id="sure" hidden>Clear all the stickers?</span><button id="keep" hidden>Keep them</button><button id="wipe" hidden>Clear them</button>
-    <span class="ver">Version 12</span>
+  <p class="ver">Version 13</p>
+  <div class="foot" id="foot">
+    <span id="sure" hidden>Clear all the stickers?</span>
+    <button id="reset">Start again</button><button id="keep" hidden>Keep them</button><button id="wipe" hidden>Clear them</button>
   </div>
 </main>
 
 <script src="riddles.js"></script>
+<script src="voice.js"></script>
 <script>
 {
 const $=id=>document.getElementById(id);
@@ -228,26 +233,51 @@ function deal(kind){
 /* Start the riddle at s.i, closed, in its next wording */
 function begin(){s.open=false;s.clues=0;s.way=s.turn[s.deck[s.i]]||0}
 
-/* Tap a word to hear it, where the device has an English voice. */
-let voice=null;
-/* The hint and the dots show whenever the device can speak. */
-function tips(){$('play').classList.toggle('talks',!!voice);$('tip').hidden=!voice}
+/* Tap a word to hear it. voice.mp3 holds every word, recorded once in British English the way the
+   riddles use it ("live" as in "I live in a hive"); VOICE says where each one starts and how long it is.
+   Words added later that have no recording use the device's own voice, if it has one. */
+const heard=typeof VOICE==='object'?VOICE:{};
+let voice=null,clips=null,saying=null;
+function tips(){const on=!!voice||Object.keys(heard).length>0;$('play').classList.toggle('talks',on);$('tip').hidden=!on}
 function findVoice(){
-  if(!('speechSynthesis' in window))return;
-  const v=speechSynthesis.getVoices().filter(v=>/^en/i.test(v.lang));
-  voice=v.find(x=>x.localService)||null; /* only voices stored on the device, so it works offline */
+  if('speechSynthesis' in window){
+    const v=speechSynthesis.getVoices().filter(v=>/^en/i.test(v.lang)&&v.localService);
+    voice=v.find(x=>/GB/i.test(x.lang))||v[0]||null;
+  }
   tips();
 }
 findVoice();
 if('speechSynthesis' in window&&speechSynthesis.addEventListener)speechSynthesis.addEventListener('voiceschanged',findVoice);
-function say(el){
-  if(!voice)return;
-  speechSynthesis.cancel();
-  const u=new SpeechSynthesisUtterance(el.textContent.replace(/[.,!?]/g,''));
-  u.voice=voice;u.lang=voice.lang;u.rate=.8;
+function loadClips(){
+  if(!clips)clips=fetch('voice.mp3').then(r=>{if(!r.ok)throw 0;return r.arrayBuffer()}).catch(()=>{clips=null;return null});
+  return clips;
+}
+function hush(){
+  if(saying){const x=saying;saying=null;x.stop()}
+  if('speechSynthesis' in window)speechSynthesis.cancel();
+}
+async function say(el){
+  const word=el.textContent.replace(/[.,!?]/g,'').toLowerCase(),at=heard[word];
+  hush();
+  const me=saying={stop(){el.classList.remove('on')}};
+  const done=()=>{if(saying!==me)return;saying=null;el.classList.remove('on');talking=false;level()};
   el.classList.add('on');talking=true;level();
-  u.onend=u.onerror=()=>{el.classList.remove('on');talking=speechSynthesis.speaking;level()};
-  speechSynthesis.speak(u);
+  try{
+    if(!at||!sound())throw 0;
+    const wake=ac.state==='running'?0:ac.resume(),all=await loadClips();await wake;
+    if(!all)throw 0;
+    const b=await new Promise((ok,no)=>ac.decodeAudioData(all.slice(at[0],at[0]+at[1]),ok,no));
+    if(saying!==me)return;
+    const n=ac.createBufferSource();n.buffer=b;n.connect(ac.destination);n.onended=done;
+    me.stop=()=>{el.classList.remove('on');n.onended=null;n.stop()};
+    n.start();
+  }catch(e){
+    if(saying!==me)return;
+    if(!voice)return done();
+    const u=new SpeechSynthesisUtterance(word);
+    u.voice=voice;u.lang=voice.lang;u.rate=.8;u.onend=u.onerror=done;
+    speechSynthesis.speak(u);
+  }
 }
 /* Words listed in hot get the colour for their kind; their full stop or ! stays black. */
 function words(box,text,hot=[],kind=''){
@@ -271,17 +301,19 @@ function chip(el){
   el.innerHTML=`<img src="${pic('2b50')}" alt=""><span></span>`;
   el.lastChild.textContent=s.found.length;
 }
+/* The phone's top and bottom bars take the colour of the card */
+function bars(c){document.querySelector('meta[name=theme-color]').content=c}
 function tint(t){
   const [g,h,p,b]=TINTS[t%TINTS.length],r=document.documentElement.style;
-  r.setProperty('--ground',g);r.setProperty('--hill',h);r.setProperty('--panel',p);r.setProperty('--btn',b);
+  r.setProperty('--ground',g);r.setProperty('--hill',h);r.setProperty('--panel',p);r.setProperty('--btn',b);bars(g);
 }
 
 function show(view){
   s.view=view;
   for(const v of['home','play','book'])$(v).hidden=v!==view;
   if(view==='home'){tint(0);chip($('openbook'))}
-  if(view==='play')riddle();
-  if(view==='book'){book();shade()}
+  if(view==='play'){riddle();loadClips()}
+  if(view==='book'){book();shade();bars('#ffffff')}
   level();
 }
 function riddle(){
@@ -410,7 +442,7 @@ function book(){
   ask(false);
 }
 function ask(on){$('reset').hidden=on;for(const i of['sure','keep','wipe'])$(i).hidden=!on}
-const shade=()=>$('bar').classList.toggle('over',$('book').scrollTop>2);
+const shade=()=>{const b=$('book');$('bar').classList.toggle('over',b.scrollTop>2);$('foot').classList.toggle('over',b.scrollHeight-b.scrollTop-b.clientHeight>2)};
 $('book').addEventListener('scroll',shade,{passive:true});
 
 /* Home picture: art, where it sits, how it moves, seconds per move */
@@ -441,7 +473,7 @@ $('back').onclick=()=>{
 };
 $('openbook').onclick=$('count').onclick=()=>show('book');
 $('shut').onclick=()=>show('home');
-$('reset').onclick=()=>{ask(true);$('book').scrollTop=$('book').scrollHeight};$('keep').onclick=()=>ask(false);
+$('reset').onclick=()=>{ask(true);shade()};$('keep').onclick=()=>ask(false);
 $('wipe').onclick=()=>{s.found=[];save();book()};
 
 function start(d){
@@ -471,11 +503,6 @@ if('serviceWorker' in navigator){
     document.addEventListener('visibilitychange',()=>{if(!document.hidden)r.update().catch(()=>{})});
   }).catch(()=>{});
 }
-/* Full screen: the manifest asks for it; this covers devices that ignore that. */
-document.getElementById('pick').addEventListener('click',()=>{
-  const d=document.documentElement;
-  if(!matchMedia('(display-mode: fullscreen)').matches&&!document.fullscreenElement&&d.requestFullscreen)d.requestFullscreen({navigationUI:'hide'}).catch(()=>{});
-});
 </script>
 </body>
 </html>
