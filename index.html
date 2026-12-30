@@ -15,7 +15,9 @@
 <style>
 @font-face{font-family:Andika;font-weight:400;font-display:swap;src:url(font/andika-400.woff2) format("woff2")}
 @font-face{font-family:Andika;font-weight:700;font-display:swap;src:url(font/andika-700.woff2) format("woff2")}
-:root{--ink:#1c1917;--ground:#ffc629;--hill:#f5a80b;--panel:#fff0bf;--btn:#ffd43b;--word:#b35300}
+:root{--ink:#1c1917;--ground:#ffc629;--hill:#f5a80b;--panel:#fff0bf;--btn:#ffd43b;--animal:#c8361a;--thing:#0a6cab}
+/* One fixed colour each, everywhere: animals red, things blue */
+.is-a{color:var(--animal)}.is-t{color:var(--thing)}
 *{box-sizing:border-box;min-width:0}
 html,body{height:100%;margin:0}
 body{color-scheme:light;background:var(--ground);color:var(--ink);font:700 20px/1.35 Andika,"Trebuchet MS",sans-serif;overflow:hidden;transition:background-color .35s;-webkit-tap-highlight-color:transparent;touch-action:manipulation}
@@ -82,8 +84,7 @@ img{display:block;-webkit-user-drag:none;user-select:none}
 .w.on{background:#fff}
 /* Dots under each word show it can be tapped; only where the device can speak. */
 .talks .line .w{text-decoration:underline dotted rgba(28,25,23,.45);text-decoration-thickness:3px;text-underline-offset:.26em}
-.tip{display:flex;align-items:center;justify-content:center;gap:8px;font-weight:400;font-size:clamp(18px,3.2vmin,24px);margin-top:8px}
-.hot{color:var(--word)}
+.tip{display:flex;align-items:center;justify-content:center;gap:8px;font-weight:400;font-size:clamp(18px,3.2vmin,24px);margin-top:clamp(20px,3.6vmin,32px)}
 .read{margin-bottom:clamp(10px,2.4vmin,22px)}
 .tip svg{width:1.3em;height:1.3em;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;flex:none}
 .go{width:100%;max-width:560px;min-height:72px;border-radius:36px;background:var(--btn);font-size:clamp(26px,5vmin,36px);transition:transform .12s,background-color .35s;flex:none}
@@ -139,8 +140,8 @@ img{display:block;-webkit-user-drag:none;user-select:none}
     <button class="chip icon" id="shut" aria-label="Go back"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button>
     <h1>My stickers</h1><span class="n" id="n"></span>
   </div>
-  <section><h2>Animals</h2><div class="grid" id="ga"></div></section>
-  <section><h2>Things</h2><div class="grid" id="gt"></div></section>
+  <section><h2 class="is-a">Animals</h2><div class="grid" id="ga"></div></section>
+  <section><h2 class="is-t">Things</h2><div class="grid" id="gt"></div></section>
   <div class="foot">
     <button id="reset">Start again</button>
     <span id="sure" hidden>Clear all the stickers?</span><button id="keep" hidden>Keep them</button><button id="wipe" hidden>Clear them</button>
@@ -154,7 +155,7 @@ const $=id=>document.getElementById(id);
 const ALL=RIDDLES.map(([kind,word,art,clue,text,is])=>({kind,word,art,clue,text,is}));
 const byWord=Object.fromEntries(ALL.map(r=>[r.word,r]));
 const pic=a=>window.PICS&&PICS[a]||`img/${a}.webp`;
-const TINTS=[['#ffc629','#f5a80b','#fff0bf','#ffd43b','#b35300'],['#5cc0f5','#35a3de','#d9f0fd','#7dcdf8','#0a6cab'],['#ff8a70','#f06a4f','#ffe1d8','#ffa08a','#c8361a'],['#5fcf9a','#3fb47e','#daf5e7','#83dcb1','#0e7747'],['#b49af2','#977ae0','#ebe3fd','#c6b1f7','#6a3bd1']];
+const TINTS=[['#ffc629','#f5a80b','#fff0bf','#ffd43b'],['#5cc0f5','#35a3de','#d9f0fd','#7dcdf8'],['#ff8a70','#f06a4f','#ffe1d8','#ffa08a'],['#5fcf9a','#3fb47e','#daf5e7','#83dcb1'],['#b49af2','#977ae0','#ebe3fd','#c6b1f7']];
 const KEY='guess-it-v1';
 let s={view:'home',kind:'all',deck:[],i:0,open:false,found:[],from:'home',taps:0};
 
@@ -190,8 +191,8 @@ function say(el){
   el.classList.add('on');u.onend=u.onerror=()=>el.classList.remove('on');
   speechSynthesis.speak(u);
 }
-/* Words listed in hot get the card's strong colour; their full stop or ! stays black. */
-function words(box,text,hot=[]){
+/* Words listed in hot get the colour for their kind; their full stop or ! stays black. */
+function words(box,text,hot=[],kind=''){
   /* Lines break between sentences first, and never straight after "I". */
   box.replaceChildren(...text.match(/[^.!?]+[.!?]+/g).flatMap((t,n)=>{
     const part=document.createElement('span');part.className='part';
@@ -199,7 +200,7 @@ function words(box,text,hot=[]){
     t.trim().split(' ').forEach((w,i)=>{
       const b=document.createElement('button');b.className='w';
       const bare=w.replace(/[.,!?]+$/,'');
-      if(hot.includes(bare)){const c=document.createElement('span');c.className='hot';c.textContent=bare;b.append(c,w.slice(bare.length))}else b.textContent=w;
+      if(hot.includes(bare)){const c=document.createElement('span');c.className='is-'+kind;c.textContent=bare;b.append(c,w.slice(bare.length))}else b.textContent=w;
       b.onclick=()=>say(b);
       if(i)into.append(' ');
       if(w==='I'){into=document.createElement('span');into.className='tie';part.append(into);into.append(b)}
@@ -213,8 +214,8 @@ function chip(el){
   el.lastChild.textContent=s.found.length;
 }
 function tint(t){
-  const [g,h,p,b,w]=TINTS[t%TINTS.length],r=document.documentElement.style;
-  r.setProperty('--ground',g);r.setProperty('--hill',h);r.setProperty('--panel',p);r.setProperty('--btn',b);r.setProperty('--word',w);
+  const [g,h,p,b]=TINTS[t%TINTS.length],r=document.documentElement.style;
+  r.setProperty('--ground',g);r.setProperty('--hill',h);r.setProperty('--panel',p);r.setProperty('--btn',b);
 }
 
 function show(view){
@@ -230,7 +231,7 @@ function riddle(){
   tint(ALL.indexOf(r)%5);
   chip($('count'));
   $('card').classList.toggle('open',s.open);
-  words($('ask'),s.open?r.is:r.kind==='a'?'Guess the animal!':'Guess the thing!',s.open?r.word.split(' '):['animal','thing']);
+  words($('ask'),s.open?r.is:r.kind==='a'?'Guess the animal!':'Guess the thing!',s.open?r.word.split(' '):['animal','thing'],r.kind);
   words($('line'),r.text);
   const im=new Image();im.src=pic(s.open?r.art:r.clue);im.alt=s.open?r.word:'Picture clue';
   $('art').replaceChildren(im);
@@ -283,7 +284,7 @@ function ask(on){$('reset').hidden=on;for(const i of['sure','keep','wipe'])$(i).
 $('scene').innerHTML=[['2600',66,58,33],['1f388',3,56,24],['1f41d',34,50,21],['1f333',-3,4,34],['1f992',19,5,37],['1f68c',44,2,33],['1f415',74,3,25]]
   .map(([a,x,y,w])=>`<img src="${pic(a)}" alt="" style="left:${x}%;bottom:${y}%;--w:min(${w}%,${w*1.05}vh)">`).join('');
 $('pick').innerHTML=[['a','Animals',['1f981']],['t','Things',['1f680']],['all','All',['1f418','1f3a9']]]
-  .map(([k,t,p])=>`<button id="pick-${k}" data-k="${k}"><span>${p.map(a=>`<img src="${pic(a)}" alt="">`).join('')}</span>${t}</button>`).join('');
+  .map(([k,t,p])=>`<button id="pick-${k}" class="is-${k}" data-k="${k}"><span>${p.map(a=>`<img src="${pic(a)}" alt="">`).join('')}</span>${t}</button>`).join('');
 for(const b of $('pick').children)b.onclick=()=>{s.kind=b.dataset.k;s.deck=deal(s.kind);s.i=0;s.open=false;s.from='home';show('play')};
 
 $('go').onclick=()=>{
