@@ -195,7 +195,7 @@ img{display:block;-webkit-user-drag:none;user-select:none}
   </div>
   <section><h2 class="is-a">Animals</h2><div class="grid" id="ga"></div></section>
   <section><h2 class="is-t">Things</h2><div class="grid" id="gt"></div></section>
-  <p class="ver">Version 14</p>
+  <p class="ver">Version 15</p>
   <div class="foot" id="foot">
     <span id="sure" hidden>Clear all the stickers?</span>
     <button id="reset">Start again</button><button id="keep" hidden>Keep them</button><button id="wipe" hidden>Clear them</button>
@@ -232,7 +232,7 @@ function deal(kind){
 /* Start the riddle at s.i, closed, in its next wording */
 function begin(){s.open=false;s.clues=0;s.way=s.turn[s.deck[s.i]]||0}
 
-/* Tap a word to hear it, in the device's own English voice (British if it has one).
+/* Tap a word to hear it, in the first English voice the device lists: the phone's own default, and the one that sounds best.
    A voice given one word alone can't tell which way to say it, so these are spelled the way they sound:
    "live" as in "I live in a hive", "read" as in "You can read me", "bow" as in "I have a bow on top". */
 const SOUNDS={the:'thuh',a:'uh',live:'liv',lives:"Liv's",read:'reed',bow:'beau',use:'ewes',twoo:'too',owooo:'ah woo',baa:'bah',i:'I'};
@@ -241,8 +241,7 @@ let voice=null,saying=null;
 function tips(){$('play').classList.toggle('talks',!!voice);$('tip').hidden=!voice}
 function findVoice(){
   if(!('speechSynthesis' in window))return;
-  const v=speechSynthesis.getVoices().filter(v=>/^en/i.test(v.lang)&&v.localService); /* stored on the device, so it works offline */
-  voice=v.find(x=>/GB/i.test(x.lang))||v[0]||null;
+  voice=speechSynthesis.getVoices().find(v=>/^en/i.test(v.lang)&&v.localService)||null; /* stored on the device, so it works offline */
   tips();
 }
 findVoice();
@@ -252,7 +251,7 @@ function say(el){
   if(saying)saying.classList.remove('on');
   speechSynthesis.cancel();
   const word=el.textContent.replace(/[.,!?]/g,'').toLowerCase(),u=new SpeechSynthesisUtterance(SOUNDS[word]||word);
-  u.voice=voice;u.lang=voice.lang.replace('_','-');u.rate=.8;
+  u.voice=voice;u.lang=voice.lang;u.rate=.8;
   saying=el;el.classList.add('on');talking=true;level();
   u.onend=u.onerror=()=>{if(saying!==el)return;saying=null;el.classList.remove('on');talking=false;level()};
   speechSynthesis.speak(u);
