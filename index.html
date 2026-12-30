@@ -39,7 +39,7 @@ img{display:block;-webkit-user-drag:none;user-select:none}
 <body>
 
 <style>
-#home h1{text-align:center;font-size:clamp(52px,15vmin,124px);line-height:1;letter-spacing:-.02em;margin-top:clamp(4px,3vh,40px)}
+#home h1{pointer-events:none;text-align:center;font-size:clamp(52px,15vmin,124px);line-height:1;letter-spacing:-.02em;margin-top:clamp(4px,3vh,40px)}
 #home .top{justify-content:flex-end;gap:10px}
 #home .hills{height:46%}
 #home .back{fill:#8fce5a}#home .front{fill:#5fb246}
@@ -120,8 +120,10 @@ img{display:block;-webkit-user-drag:none;user-select:none}
 </main>
 
 <style>
-#book{background:#fff;overflow-y:auto;display:block}
-#book .top{position:sticky;top:0;background:#fff;z-index:1;padding:4px 0 10px;justify-content:flex-start}
+#book{--side-l:max(16px,env(safe-area-inset-left));--side-r:max(16px,env(safe-area-inset-right));background:#fff;overflow-y:auto;display:block;padding-top:0}
+/* The bar reaches the screen edges, with no gap above, and gets a shadow once the page scrolls under it. */
+#book .top{position:sticky;top:0;z-index:1;background:#fff;justify-content:flex-start;margin:0 calc(-1*var(--side-r)) 0 calc(-1*var(--side-l));padding:max(12px,env(safe-area-inset-top)) var(--side-r) 12px var(--side-l);transition:box-shadow .2s}
+#book .top.over{box-shadow:0 2px 4px rgba(28,25,23,.1),0 8px 20px rgba(28,25,23,.16)}
 #book .chip{background:#fff0bf}
 #book h1{font-size:clamp(28px,6vmin,46px);line-height:1.1;flex:1}
 #book .n{font-size:clamp(20px,4vmin,28px);white-space:nowrap}
@@ -131,12 +133,17 @@ img{display:block;-webkit-user-drag:none;user-select:none}
 .grid>*{aspect-ratio:1;border-radius:22px;display:grid;place-items:center;background:#fff0bf;padding:6px}
 .grid img{width:100%;height:auto}
 .grid i{font-style:normal;font-size:34px;color:#8a8178;background:#f4f1ec}
-.foot{display:flex;flex-wrap:wrap;align-items:center;gap:12px;max-width:1100px;margin:0 auto;padding:16px 0;border-top:2px solid #f4f1ec;font-size:18px;font-weight:400}
-.foot button{min-height:48px;padding:0 20px;border-radius:24px;background:#f4f1ec}
+.foot{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px;max-width:1100px;margin:0 auto;padding:20px 0 8px;border-top:2px solid #f4f1ec}
+.foot>*{grid-column:1/-1}
+.foot button{min-height:64px;padding:8px 12px;border-radius:32px;background:#f4f1ec;font-size:22px;line-height:1.2;transition:transform .12s}
+.foot button:active{transform:scale(.96)}
+.foot #keep,.foot #wipe{grid-column:auto}
 .foot #wipe{background:#ffa08a}
+#sure{text-align:center;font-size:24px;padding-bottom:4px}
+.ver{text-align:center;font-size:16px;font-weight:400;padding-top:4px}
 </style>
 <main class="view" id="book" hidden>
-  <div class="top">
+  <div class="top" id="bar">
     <button class="chip icon" id="shut" aria-label="Go back"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button>
     <h1>My stickers</h1><span class="n" id="n"></span>
   </div>
@@ -145,6 +152,7 @@ img{display:block;-webkit-user-drag:none;user-select:none}
   <div class="foot">
     <button id="reset">Start again</button>
     <span id="sure" hidden>Clear all the stickers?</span><button id="keep" hidden>Keep them</button><button id="wipe" hidden>Clear them</button>
+    <span class="ver">Version 9</span>
   </div>
 </main>
 
@@ -154,12 +162,12 @@ img{display:block;-webkit-user-drag:none;user-select:none}
 const $=id=>document.getElementById(id);
 const ALL=RIDDLES.map(([kind,word,art,clue,text,is])=>({kind,word,art,clue,text,is}));
 const byWord=Object.fromEntries(ALL.map(r=>[r.word,r]));
-const pic=a=>window.PICS&&PICS[a]||`img/${a}.webp`;
+const pic=a=>window.PICS&&PICS[a]||`img/${a}.svg`;
 const TINTS=[['#ffc629','#f5a80b','#fff0bf','#ffd43b'],['#5cc0f5','#35a3de','#d9f0fd','#7dcdf8'],['#ff8a70','#f06a4f','#ffe1d8','#ffa08a'],['#5fcf9a','#3fb47e','#daf5e7','#83dcb1'],['#b49af2','#977ae0','#ebe3fd','#c6b1f7']];
 const KEY='guess-it-v1';
-let s={view:'home',kind:'all',deck:[],i:0,open:false,found:[],from:'home',taps:0};
+let s={view:'home',kind:'all',deck:[],i:0,open:false,found:[],from:'home'};
 
-const save=()=>{try{localStorage.setItem(KEY,JSON.stringify({found:s.found,taps:s.taps}))}catch(e){}};
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify({found:s.found}))}catch(e){}};
 const setText=(id,t)=>{$(id).textContent=t};
 
 /* Easy riddles come first: fewer words and shorter words score lower. */
@@ -172,8 +180,8 @@ function deal(kind){
 
 /* Tap a word to hear it, where the device has an English voice. */
 let voice=null;
-/* The hint goes once he has used it three times; the dots stay. */
-function tips(){$('play').classList.toggle('talks',!!voice);$('tip').hidden=!voice||s.taps>=3}
+/* The hint and the dots show whenever the device can speak. */
+function tips(){$('play').classList.toggle('talks',!!voice);$('tip').hidden=!voice}
 function findVoice(){
   if(!('speechSynthesis' in window))return;
   const v=speechSynthesis.getVoices().filter(v=>/^en/i.test(v.lang));
@@ -184,7 +192,6 @@ findVoice();
 if('speechSynthesis' in window&&speechSynthesis.addEventListener)speechSynthesis.addEventListener('voiceschanged',findVoice);
 function say(el){
   if(!voice)return;
-  if(s.taps<3){s.taps++;save()}
   speechSynthesis.cancel();
   const u=new SpeechSynthesisUtterance(el.textContent.replace(/[.,!?]/g,''));
   u.voice=voice;u.lang=voice.lang;u.rate=.8;
@@ -223,7 +230,7 @@ function show(view){
   for(const v of['home','play','book'])$(v).hidden=v!==view;
   if(view==='home'){tint(0);chip($('openbook'))}
   if(view==='play')riddle();
-  if(view==='book')book();
+  if(view==='book'){book();shade()}
 }
 function riddle(){
   const r=byWord[s.deck[s.i]];
@@ -279,6 +286,8 @@ function book(){
   ask(false);
 }
 function ask(on){$('reset').hidden=on;for(const i of['sure','keep','wipe'])$(i).hidden=!on}
+const shade=()=>$('bar').classList.toggle('over',$('book').scrollTop>2);
+$('book').addEventListener('scroll',shade,{passive:true});
 
 /* Home picture: art, left %, bottom %, width */
 $('scene').innerHTML=[['2600',66,58,33],['1f388',3,56,24],['1f41d',34,50,21],['1f333',-3,4,34],['1f992',19,5,37],['1f68c',44,2,33],['1f415',74,3,25]]
@@ -303,11 +312,11 @@ $('back').onclick=()=>{
 };
 $('openbook').onclick=$('count').onclick=()=>show('book');
 $('shut').onclick=()=>show('home');
-$('reset').onclick=()=>ask(true);$('keep').onclick=()=>ask(false);
-$('wipe').onclick=()=>{s.found=[];s.taps=0;save();book()};
+$('reset').onclick=()=>{ask(true);$('book').scrollTop=$('book').scrollHeight};$('keep').onclick=()=>ask(false);
+$('wipe').onclick=()=>{s.found=[];save();book()};
 
 function start(d){
-  try{const o=JSON.parse(localStorage.getItem(KEY)||'{}');if(Array.isArray(o.found))s.found=o.found.filter(w=>byWord[w]);s.taps=o.taps|0}catch(e){}
+  try{const o=JSON.parse(localStorage.getItem(KEY)||'{}');if(Array.isArray(o.found))s.found=o.found.filter(w=>byWord[w])}catch(e){}
   if(d&&d.view)s=Object.assign(s,d);
   show(s.view);
 }
@@ -317,7 +326,23 @@ if(hot&&hot.ready)hot.ready(start);else start(hot&&hot.data);
 }
 </script>
 <script>
-if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
+/* Look for a new version on opening and whenever the app comes back to the front.
+   Switch to it straight away on the home screen, or on the next visit there. */
+if('serviceWorker' in navigator){
+  const sw=navigator.serviceWorker,had=!!sw.controller,home=document.getElementById('home');
+  let fresh=false;
+  const swap=()=>{if(fresh&&!home.hidden){fresh=false;location.reload()}};
+  sw.addEventListener('controllerchange',()=>{if(had){fresh=true;swap()}});
+  new MutationObserver(swap).observe(home,{attributes:true,attributeFilter:['hidden']});
+  sw.register('sw.js',{updateViaCache:'none'}).then(r=>{
+    document.addEventListener('visibilitychange',()=>{if(!document.hidden)r.update().catch(()=>{})});
+  }).catch(()=>{});
+}
+/* Full screen: the manifest asks for it; this covers devices that ignore that. */
+document.getElementById('pick').addEventListener('click',()=>{
+  const d=document.documentElement;
+  if(!matchMedia('(display-mode: fullscreen)').matches&&!document.fullscreenElement&&d.requestFullscreen)d.requestFullscreen({navigationUI:'hide'}).catch(()=>{});
+});
 addEventListener('beforeinstallprompt',e=>{
   e.preventDefault();const b=document.getElementById('install');b.hidden=false;
   b.onclick=()=>{e.prompt();b.hidden=true};

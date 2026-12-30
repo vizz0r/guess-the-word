@@ -5,7 +5,11 @@
  "description": "Read the riddle, guess the animal or thing, collect the sticker.",
  "start_url": "./",
  "scope": "./",
- "display": "standalone",
+ "display": "fullscreen",
+ "display_override": [
+  "fullscreen",
+  "standalone"
+ ],
  "orientation": "any",
  "background_color": "#ffc629",
  "theme_color": "#ffc629",
