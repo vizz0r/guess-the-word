@@ -39,28 +39,52 @@ img{display:block;-webkit-user-drag:none;user-select:none}
 <body>
 
 <style>
+#home{padding-bottom:calc(clamp(24px,5.5vh,60px) + env(safe-area-inset-bottom,0px))}
 #home h1{pointer-events:none;text-align:center;font-size:clamp(52px,15vmin,124px);line-height:1;letter-spacing:-.02em;margin-top:clamp(4px,3vh,40px)}
-#home .top{justify-content:flex-end;gap:10px}
-#home .hills{height:46%}
+#home .hills{height:66%}
+@media (min-aspect-ratio:1/1){#home .hills{height:46%}#home h1{font-size:clamp(52px,12vmin,124px)}}
 #home .back{fill:#8fce5a}#home .front{fill:#5fb246}
-.scene{flex:1;min-height:0;position:relative;width:100%;max-width:900px;margin:0 auto}
-.scene img{position:absolute;width:var(--w);height:auto}
+/* Every sticker has a grid cell of its own, so none can touch another or the title.
+   Tall screens: sky, then two rows of ground. Wide screens: sky, then one row. */
+#music .off{display:none}#music[aria-pressed=false] .off{display:inline}#music[aria-pressed=false]{color:#8a8178}
+.scene{flex:1;min-height:0;width:100%;max-width:640px;margin:clamp(8px,2vh,20px) auto;display:grid;gap:clamp(4px,1vmin,12px);grid-template-columns:repeat(12,minmax(0,1fr));grid-template-rows:minmax(0,3fr) minmax(0,4fr) minmax(0,4fr)}
+.scene img{width:100%;height:100%;object-fit:contain;object-position:50% 100%;grid-column:span 6}
+.scene .sky{grid-column:span 4;object-position:50% 50%}
+.scene .low{padding-top:min(3vh,24px)}
+@media (min-aspect-ratio:1/1){
+  .scene{max-width:1040px;grid-template-rows:minmax(0,2fr) minmax(0,3fr)}
+  .scene img{grid-column:span 3}
+}
+/* Each sticker moves in its own way: only turning and sliding, which tablets draw cheaply */
+.scene img{will-change:transform;animation:var(--m) var(--s) ease-in-out infinite alternate;transform-origin:50% 94%}
+@keyframes drift{from{transform:translate(-3%,4%) rotate(-5deg)}to{transform:translate(3%,-4%) rotate(5deg)}}
+@keyframes buzz{0%{transform:translate(-9%,3%) rotate(-5deg)}25%{transform:translate(-3%,-5%) rotate(3deg)}50%{transform:translate(2%,3%) rotate(-3deg)}75%{transform:translate(6%,-4%) rotate(4deg)}100%{transform:translate(9%,2%) rotate(-2deg)}}
+@keyframes spin{to{transform:rotate(360deg)}}
+@keyframes sway{from{transform:rotate(-2.5deg)}to{transform:rotate(2.5deg)}}
+@keyframes nod{from{transform:rotate(-1.5deg)}to{transform:rotate(3deg)}}
+@keyframes drive{0%{transform:translate(-3%,0)}25%{transform:translate(-1.5%,-1%)}50%{transform:none}75%{transform:translate(1.5%,-1%)}100%{transform:translate(3%,0)}}
+@keyframes hop{0%,55%{transform:none}70%{transform:translateY(-7%) rotate(-3deg)}85%,100%{transform:none}}
+.scene .spin{animation-direction:normal;animation-timing-function:linear;transform-origin:50% 50%}
+.scene .drift,.scene .buzz{transform-origin:50% 50%}
+@media (max-height:460px){.scene{grid-template-rows:minmax(0,1fr)}.scene .sky{display:none}}
 .pick{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:clamp(10px,2vw,20px);width:100%;max-width:820px;margin:0 auto;flex:none}
 .pick button{background:#fff;border-radius:28px;padding:12px 8px 14px;font-size:clamp(20px,4.4vmin,32px);line-height:1.15;display:grid;justify-items:center;gap:4px;transition:transform .12s}
 .pick button:active,.go:active{transform:scale(.96)}
 .pick span{display:flex;justify-content:center}
 .pick img{width:clamp(52px,14vmin,104px);height:auto}
-.pick img+img{margin-left:-24%}
+.pick .two{gap:4px;align-items:center;height:clamp(52px,14vmin,104px)}
+.pick .two img{width:clamp(38px,10.5vmin,84px)}
 @media (max-height:560px){
   #home h1{margin-top:-44px;font-size:64px}
   .pick button{grid-template-columns:auto auto;align-items:center;justify-content:center;gap:10px;padding:8px}
   .pick img{width:56px}
+  .pick .two{height:56px}.pick .two img{width:44px}
 }
 </style>
 <main class="view" id="home">
   <svg class="hills" viewBox="0 0 100 40" preserveAspectRatio="none" aria-hidden="true"><path class="back" d="M0 14C18 2 34 4 52 12S86 16 100 6V40H0Z"/><path class="front" d="M0 24C20 14 40 22 60 20S88 12 100 18V40H0Z"/></svg>
   <div class="top">
-    <button class="chip" id="install" hidden>Add to tablet</button>
+    <button class="chip icon" id="music" aria-label="Music" aria-pressed="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18V6l11-2v12M9 18a2.5 2.5 0 1 1-5 0a2.5 2.5 0 0 1 5 0zM20 16a2.5 2.5 0 1 1-5 0a2.5 2.5 0 0 1 5 0z"/><path class="off" d="M3 3l18 18"/></svg></button>
     <button class="chip" id="openbook" aria-label="My stickers"></button>
   </div>
   <h1>Guess it!</h1>
@@ -152,7 +176,7 @@ img{display:block;-webkit-user-drag:none;user-select:none}
   <div class="foot">
     <button id="reset">Start again</button>
     <span id="sure" hidden>Clear all the stickers?</span><button id="keep" hidden>Keep them</button><button id="wipe" hidden>Clear them</button>
-    <span class="ver">Version 9</span>
+    <span class="ver">Version 10</span>
   </div>
 </main>
 
@@ -195,7 +219,8 @@ function say(el){
   speechSynthesis.cancel();
   const u=new SpeechSynthesisUtterance(el.textContent.replace(/[.,!?]/g,''));
   u.voice=voice;u.lang=voice.lang;u.rate=.8;
-  el.classList.add('on');u.onend=u.onerror=()=>el.classList.remove('on');
+  el.classList.add('on');talking=true;level();
+  u.onend=u.onerror=()=>{el.classList.remove('on');talking=speechSynthesis.speaking;level()};
   speechSynthesis.speak(u);
 }
 /* Words listed in hot get the colour for their kind; their full stop or ! stays black. */
@@ -231,6 +256,7 @@ function show(view){
   if(view==='home'){tint(0);chip($('openbook'))}
   if(view==='play')riddle();
   if(view==='book'){book();shade()}
+  level();
 }
 function riddle(){
   const r=byWord[s.deck[s.i]];
@@ -261,11 +287,75 @@ function chime(c,t){
 }
 function flipSound(){
   try{
-    ac=ac||new (window.AudioContext||window.webkitAudioContext)();
+    if(!sound())return;
     if(ac.state==='running')chime(ac,ac.currentTime+.01);
     else ac.resume().then(()=>chime(ac,ac.currentTime+.01)).catch(()=>{});
   }catch(e){}
 }
+function sound(){
+  const A=window.AudioContext||window.webkitAudioContext;
+  return ac=ac||(A?new A():null);
+}
+
+/* Music: a tune written for this game, drawn into memory once and looped. No sound files.
+   Each bar is a chord and eight steps; numbers are notes (60 = middle C), 0 is a rest. */
+const TUNE=[['C',76,0,79,0,84,0,79,0],['A',81,0,79,76,0,0,72,0],['F',77,0,81,0,84,0,81,0],['G',79,0,0,74,0,76,74,0],
+['C',76,0,79,0,84,0,88,0],['A',86,0,84,81,0,0,76,0],['F',81,0,79,77,0,81,0,0],['C',79,0,76,74,72,0,0,0],
+['F',81,81,0,84,0,81,0,0],['C',79,79,0,76,0,0,0,0],['F',81,81,0,84,0,86,0,0],['G',83,0,81,79,0,0,0,0],
+['A',84,0,83,81,0,76,0,0],['F',77,0,81,0,84,0,81,0],['G',79,0,81,0,83,0,86,0],['C',84,0,0,0,79,0,72,0]];
+const CHORD={C:[48,60,64,67],A:[45,60,64,69],F:[41,60,65,69],G:[43,59,62,67]};
+const STEP=.29,RATE=24000;
+function makeTune(){
+  const O=window.OfflineAudioContext||window.webkitOfflineAudioContext,bars=TUNE.length*2;
+  const c=new O(1,Math.round(bars*8*STEP*RATE),RATE),soft=c.createBiquadFilter();
+  soft.type='lowpass';soft.frequency.value=3200;soft.connect(c.destination);
+  const note=(n,t,len,vol,type)=>{
+    const o=c.createOscillator(),g=c.createGain();
+    o.type=type;o.frequency.value=440*Math.pow(2,(n-69)/12);
+    g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(vol,t+.008);g.gain.exponentialRampToValueAtTime(.0005,t+len);
+    o.connect(g);g.connect(soft);o.start(t);o.stop(t+len+.01);
+  };
+  for(let b=0;b<bars;b++){
+    const [ch,...m]=TUNE[b%TUNE.length],[bass,...up]=CHORD[ch],again=b>=TUNE.length,t0=b*8*STEP;
+    note(bass,t0,STEP*3.5,.3,'triangle');note(bass+7,t0+4*STEP,STEP*3,.2,'triangle');
+    m.forEach((n,i)=>{
+      const t=t0+i*STEP;
+      if(i%2)note(up[(i>>1)%3],t,STEP*1.6,.07,'sine');
+      if(n){note(n-(again?12:0),t,.75,.26,'sine');note(n+(again?0:12),t,.22,.06,'sine')}
+    });
+  }
+  return new Promise(ok=>{c.oncomplete=e=>ok(e.renderedBuffer);const p=c.startRendering();if(p&&p.catch)p.catch(()=>{})});
+}
+const MKEY='guess-it-music';
+let musicOn=true,playing=false,vol=null,talking=false;
+try{musicOn=localStorage.getItem(MKEY)!=='off'}catch(e){}
+/* Quieter while he reads a riddle, and almost silent while a word is spoken. */
+function level(){
+  $('music').setAttribute('aria-pressed',musicOn);
+  if(vol)vol.gain.setTargetAtTime(!musicOn?0:talking?.03:s.view==='play'?.11:.34,ac.currentTime,.2);
+}
+function startMusic(){
+  try{
+    if(!musicOn||!sound())return;
+    if(!vol){
+      vol=ac.createGain();vol.gain.value=0;vol.connect(ac.destination);
+      makeTune().then(b=>{const n=ac.createBufferSource();n.buffer=b;n.loop=true;n.connect(vol);n.start();level()}).catch(()=>{});
+    }
+    const go=()=>{if(ac.state==='running'){playing=true;level()}};
+    if(ac.state==='running')go();else ac.resume().then(go).catch(()=>{});
+  }catch(e){}
+}
+/* Browsers keep a page silent until the first tap; an installed app may start at once. */
+document.addEventListener('click',()=>{if(!playing)startMusic()});
+$('music').onclick=()=>{
+  if(musicOn&&!playing)return;  /* not heard yet: this tap starts it */
+  musicOn=!musicOn;try{localStorage.setItem(MKEY,musicOn?'on':'off')}catch(e){}
+  if(musicOn)startMusic();level();
+};
+document.addEventListener('visibilitychange',()=>{
+  if(!ac)return;
+  if(document.hidden)ac.suspend();else ac.resume().catch(()=>{});
+});
 function burst(){
   const box=$('art');
   for(let k=0;k<14;k++){
@@ -289,11 +379,11 @@ function ask(on){$('reset').hidden=on;for(const i of['sure','keep','wipe'])$(i).
 const shade=()=>$('bar').classList.toggle('over',$('book').scrollTop>2);
 $('book').addEventListener('scroll',shade,{passive:true});
 
-/* Home picture: art, left %, bottom %, width */
-$('scene').innerHTML=[['2600',66,58,33],['1f388',3,56,24],['1f41d',34,50,21],['1f333',-3,4,34],['1f992',19,5,37],['1f68c',44,2,33],['1f415',74,3,25]]
-  .map(([a,x,y,w])=>`<img src="${pic(a)}" alt="" style="left:${x}%;bottom:${y}%;--w:min(${w}%,${w*1.05}vh)">`).join('');
+/* Home picture: art, where it sits, how it moves, seconds per move */
+$('scene').innerHTML=[['1f388','sky','drift',3.2],['1f41d','sky low','buzz',2.6],['2600','sky','spin',40],['1f333','','sway',3.4],['1f992','','nod',2.3],['1f68c','','drive',1.9],['1f415','','hop',1.5]]
+  .map(([a,c,m,t])=>`<img src="${pic(a)}" class="${c} ${m}" style="--m:${m};--s:${t}s" alt="">`).join('');
 $('pick').innerHTML=[['a','Animals',['1f981']],['t','Things',['1f680']],['all','All',['1f418','1f3a9']]]
-  .map(([k,t,p])=>`<button id="pick-${k}" class="is-${k}" data-k="${k}"><span>${p.map(a=>`<img src="${pic(a)}" alt="">`).join('')}</span>${t}</button>`).join('');
+  .map(([k,t,p])=>`<button id="pick-${k}" class="is-${k}" data-k="${k}"><span class="${p[1]?'two':''}">${p.map(a=>`<img src="${pic(a)}" alt="">`).join('')}</span>${t}</button>`).join('');
 for(const b of $('pick').children)b.onclick=()=>{s.kind=b.dataset.k;s.deck=deal(s.kind);s.i=0;s.open=false;s.from='home';show('play')};
 
 $('go').onclick=()=>{
@@ -319,6 +409,7 @@ function start(d){
   try{const o=JSON.parse(localStorage.getItem(KEY)||'{}');if(Array.isArray(o.found))s.found=o.found.filter(w=>byWord[w])}catch(e){}
   if(d&&d.view)s=Object.assign(s,d);
   show(s.view);
+  startMusic();
 }
 const hot=window.claude&&window.claude.hot;
 if(hot&&hot.snapshot)hot.snapshot(()=>s);
@@ -342,10 +433,6 @@ if('serviceWorker' in navigator){
 document.getElementById('pick').addEventListener('click',()=>{
   const d=document.documentElement;
   if(!matchMedia('(display-mode: fullscreen)').matches&&!document.fullscreenElement&&d.requestFullscreen)d.requestFullscreen({navigationUI:'hide'}).catch(()=>{});
-});
-addEventListener('beforeinstallprompt',e=>{
-  e.preventDefault();const b=document.getElementById('install');b.hidden=false;
-  b.onclick=()=>{e.prompt();b.hidden=true};
 });
 </script>
 </body>
