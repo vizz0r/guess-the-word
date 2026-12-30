@@ -195,7 +195,7 @@ img{display:block;-webkit-user-drag:none;user-select:none}
   </div>
   <section><h2 class="is-a">Animals</h2><div class="grid" id="ga"></div></section>
   <section><h2 class="is-t">Things</h2><div class="grid" id="gt"></div></section>
-  <p class="ver">Version 15</p>
+  <p class="ver">Version 16</p>
   <div class="foot" id="foot">
     <span id="sure" hidden>Clear all the stickers?</span>
     <button id="reset">Start again</button><button id="keep" hidden>Keep them</button><button id="wipe" hidden>Clear them</button>
@@ -232,16 +232,19 @@ function deal(kind){
 /* Start the riddle at s.i, closed, in its next wording */
 function begin(){s.open=false;s.clues=0;s.way=s.turn[s.deck[s.i]]||0}
 
-/* Tap a word to hear it, in the first English voice the device lists: the phone's own default, and the one that sounds best.
+/* Tap a word to hear it, stored on the device so it works offline.
+   Computers name their voices, so a woman's is picked there. Phones don't, so they use the first English one they list.
    A voice given one word alone can't tell which way to say it, so these are spelled the way they sound:
    "live" as in "I live in a hive", "read" as in "You can read me", "bow" as in "I have a bow on top". */
 const SOUNDS={the:'thuh',a:'uh',live:'liv',lives:"Liv's",read:'reed',bow:'beau',use:'ewes',twoo:'too',owooo:'ah woo',baa:'bah',i:'I'};
+const WOMAN=/\bfemale\b|zira|hazel|susan|catherine|linda|heera|samantha|karen|moira|tessa|fiona|\bkate\b|serena|martha|allison|\bava\b|victoria|jenny|aria|sonia|libby/i,MAN=/\bmale\b|david|mark|george|ravi|james|richard|sean|daniel|\balex\b|\bfred\b|ralph|albert|arthur|gordon|\brishi\b|\beddy\b|\breed\b|\brocko\b|\bgrandpa\b|\bjunior\b/i;
+const pickVoice=l=>{const v=l.filter(v=>/^en/i.test(v.lang)&&v.localService);return v.find(x=>WOMAN.test(x.name))||v.find(x=>!MAN.test(x.name))||v[0]||null};
 let voice=null,saying=null;
 /* The hint and the dots show whenever the device can speak. */
 function tips(){$('play').classList.toggle('talks',!!voice);$('tip').hidden=!voice}
 function findVoice(){
   if(!('speechSynthesis' in window))return;
-  voice=speechSynthesis.getVoices().find(v=>/^en/i.test(v.lang)&&v.localService)||null; /* stored on the device, so it works offline */
+  voice=pickVoice(speechSynthesis.getVoices());
   tips();
 }
 findVoice();
