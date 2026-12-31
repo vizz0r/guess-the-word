@@ -195,7 +195,7 @@ img{display:block;-webkit-user-drag:none;user-select:none}
   </div>
   <section><h2 class="is-a">Animals</h2><div class="grid" id="ga"></div></section>
   <section><h2 class="is-t">Things</h2><div class="grid" id="gt"></div></section>
-  <p class="ver">Version 16</p>
+  <p class="ver">Version 17</p>
   <div class="foot" id="foot">
     <span id="sure" hidden>Clear all the stickers?</span>
     <button id="reset">Start again</button><button id="keep" hidden>Keep them</button><button id="wipe" hidden>Clear them</button>
@@ -220,14 +220,12 @@ const setText=(id,t)=>{$(id).textContent=t};
 const next=r=>r.ways[(s.turn[r.word]||0)%r.ways.length];
 /* Easy riddles come first: fewer words and shorter words score lower. */
 const hard=r=>next(r).join(' ').split(' ').reduce((n,w)=>n+.6+Math.max(0,w.replace(/\W/g,'').length-3),0);
-/* New words, with one he already has after every three. Old words he has seen least come first. */
+/* Only words he has not revealed yet, easy ones first. Once he has the whole set they all come back
+   in their next wording, and again none repeats until he has been through them all. */
 function deal(kind){
-  const pool=ALL.filter(r=>kind==='all'||r.kind===kind),old=r=>s.found.includes(r.word);
-  const sort=(a,by)=>a.map(r=>[by(r),r.word]).sort((x,y)=>x[0]-y[0]).map(x=>x[1]);
-  const fresh=sort(pool.filter(r=>!old(r)),r=>hard(r)+Math.random()*4);
-  const back=sort(pool.filter(old),r=>(s.turn[r.word]||0)*100+Math.random()*90);
-  if(!fresh.length)return back;
-  return fresh.flatMap((w,i)=>i%3===2&&back.length?[w,back.shift()]:[w]);
+  const pool=ALL.filter(r=>kind==='all'||r.kind===kind),left=pool.filter(r=>!s.found.includes(r.word));
+  const by=left.length?r=>hard(r)+Math.random()*4:r=>(s.turn[r.word]||0)*1000+hard(r)+Math.random()*4;
+  return (left.length?left:pool).map(r=>[by(r),r.word]).sort((x,y)=>x[0]-y[0]).map(x=>x[1]);
 }
 /* Start the riddle at s.i, closed, in its next wording */
 function begin(){s.open=false;s.clues=0;s.way=s.turn[s.deck[s.i]]||0}
